@@ -1,0 +1,16 @@
+# 服务端口（开发端口，避免冲突）
+server:
+  port: 9004
+spring:
+  config:
+    import: #导入多个文件：Data ID?group=Group
+      - nacos:mysql.yml?group=ORDER_GROUP
+      - nacos:mybatis.yml
+      - nacos:log.yml
+      - nacos:knife4j.yml
+      - nacos:sentinel.yml
+      - nacos:jwt.yml
+      - nacos:order_stock.yml?group=SEATA_GROUP
+      - nacos:mq.yml
+      - nacos:mq_producer.yml?group=ORDER_GROUP
+      - nacos:redis.yml?group=DEFAULT_GROUP   # ← 加这一行

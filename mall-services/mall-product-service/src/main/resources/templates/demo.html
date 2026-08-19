@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+
+  <p>姓名：<span th:text="${name}"></span></p>
+  <p>年龄：<span th:text="${age}"></span></p>
+
+  <p>昵称： <span th:text="'欢迎您'+${nickName}+'!'"></span></p>
+
+  <span th:text="|欢迎您,${nickName}|"></span>
+
+  <div th:each="user : ${users}">
+      <li th:text="${user.userCode}"></li>
+      <li th:text="${user.nickName}"></li>
+  </div>
+
+  <div th:each="item:${map}">
+      <li th:text="${item.key}"></li>
+      <li th:text="${item.value}"></li>
+  </div>
+
+ <p th:text="${#dates.format(createTime,'yyyy-MM-dd')}">  日期</p>
+<p th:if="${#strings.isEmpty(nickName)}">
+    <span>昵称为空</span>
+</p>
+
+<!--<p th:if="${#strings.contains(nickName,'admin')}">-->
+<!--    包含-->
+<!--    <span>包含admin</span>-->
+<!--</p>-->
+
+
+
+</body>
+</html>

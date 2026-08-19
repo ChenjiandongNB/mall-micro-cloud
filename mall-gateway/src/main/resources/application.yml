@@ -1,0 +1,154 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: mall-gateway
+  main:
+    web-application-type: reactive
+  cloud:
+    nacos:
+      server-addr: 192.168.80.129:8848          # [原有] Nacos 注册中心地址
+
+    gateway:
+      # ========== 全局默认过滤器 ==========
+      default-filters:
+        # [原有] 鉴权过滤器，放行登录、注册、商品、测试接口
+        # [新增] 在末尾加了 /api/aliyun/oss/**，让 OSS 上传接口无需登录
+        - Auth=/api/user/login,/api/user/register,/api/product/**,/api/test/**,/api/aliyun/oss/**,/api/page/generate/**,/api/pay/alipay/pay,/api/pay/alipay/notify,/api/pay/alipay/return,/api/search/**,/api/seckill/**
+
+        # [原有] 给所有请求头添加 X-Gateway-Secret，用于内部服务鉴权
+        - SetRequestHeader=X-Gateway-Secret, mall-micro-8080
+
+      # ========== 路由规则 ==========
+      routes:
+        # [原有] 商品服务路由
+        - id: mall-product-service
+          uri: lb://mall-product-service
+          predicates:
+            - Path=/api/product/**
+          filters:
+            - StripPrefix=2
+
+        # [原有] 用户服务路由
+        - id: mall-user-service
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=2
+
+        # [原有] 测试服务路由
+        - id: mall-test-service
+          uri: lb://mall-test-service
+          predicates:
+            - Path=/api/test/**
+          filters:
+            - StripPrefix=2
+
+        # ====== [新增] OSS 文件上传服务路由 ======
+        - id: mall-oss-service
+          uri: lb://mall-oss-service             # 转发到注册中心的 mall-oss-service
+          predicates:
+            - Path=/api/aliyun/oss/**             # 匹配 /api/aliyun/oss/ 开头的请求
+          filters:
+            - StripPrefix=2                       # 去掉前2段（/api/aliyun），转发为 /upload
+        # ====== [新增] 商品静态页服务路由 ======
+        - id: mall-product-service-page
+          uri: lb://mall-product-service
+          predicates:
+            - Path=/api/page/**
+          filters:
+            - StripPrefix=1
+
+        - id: mall-cart-service
+          uri: lb://mall-cart-service
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - StripPrefix=2
+
+        - id: mall-order-service
+          uri: lb://mall-order-service
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=2
+
+        - id: mall-pay-service
+          uri: lb://mall-pay-service
+          predicates:
+            - Path=/api/pay/**
+          filters:
+            - StripPrefix=2
+        # 在默认过滤器放行路由 /api/pay/**
+        - id: mall-es-service
+          uri: lb://mall-es-service
+          predicates:
+            - Path=/api/search/**
+          filters:
+            - StripPrefix=2
+
+        - id: seckill-route
+          uri: lb://mall-seckill-service
+          predicates:
+            - Path=/api/seckill/**
+          filters:
+            - StripPrefix=2
+            - name: RequestRateLimiter
+              args:
+                keyResolver: "#{@ipKeyResolver}"                # ✅ 驼峰
+                redis-rate-limiter.replenishRate: 2             # ✅ 横杠
+                redis-rate-limiter.burstCapacity: 5             # ✅ 横杠
+
+      # ========== [新增] 跨域配置（解决前端直接调用时的跨域问题）==========
+      globalcors:
+        add-to-simple-url-handler-mapping: true   # 将 CORS 配置应用到所有请求
+        cors-configurations:
+          '[/**]':                                # 对所有路径生效
+            allowedOriginPatterns: "*"            # 允许所有前端域名（生产环境可限制）
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowed-headers:
+              - "*"                               # 允许所有请求头
+            exposed-headers:
+              - "*"                               # 暴露所有响应头
+            allow-credentials: true               # 允许携带凭证（Cookie）
+
+    # ========== [原有] Sentinel 熔断限流配置 ==========
+    sentinel:
+      transport:
+        dashboard: 192.168.80.129:8858
+      eager: true
+      web-context-unify: false
+  data:
+    redis:
+      host: 192.168.80.129
+      port: 6379
+      password: 123456
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+      timeout: 3000ms
+
+# ========== [原有] Knife4j 接口文档聚合配置 ==========
+knife4j:
+  gateway:
+    enabled: true
+    strategy: discover
+    discover:
+      enabled: true
+      version: openapi3
+      excluded-services:
+        - mall-gateway
+
+# ========== [原有] JWT 密钥配置（用于网关鉴权） ==========
+jwt:
+  secret-key: MDk4ZjZiY2Q0NjIxZDM3M2NhZGU0ZTgzMjYyN2I0ZjY
+  expire-time: 3600000

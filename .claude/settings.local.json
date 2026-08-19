@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn validate *)",
+      "Bash(mvn help:effective-pom)",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/common/vo\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/common/constant\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/common/exception\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/common/util\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/common/config\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/user/entity\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/department/entity\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/doctor/entity\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/appointment/entity\")",
+      "Bash(mkdir -p \"/d/MediBook/src/main/java/com/medibook/payment/entity\")",
+      "Bash(cat)",
+      "Bash(echo \"test result: $?\")",
+      "Bash(mvn -v)",
+      "Bash(mvn clean *)",
+      "Bash(mvn dependency:resolve -q)",
+      "Bash(mvn dependency:build-classpath -q -Dmdep.outputFile=/tmp/cp.txt)",
+      "Read(//c/Users/陈建东/.m2/repository/com/baomidou/**)",
+      "Bash(jar tf *)",
+      "Bash(timeout 30 mvn spring-boot:run -q)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/)",
+      "Bash(curl -s http://localhost:8080/api/department/list -H \"Authorization: test\")",
+      "Bash(wait)",
+      "Bash(java -jar target/medibook-1.0.0.jar)",
+      "Bash(echo \"PID: $!\")",
+      "Read(//tmp/**)",
+      "Bash(kill 1880)",
+      "Bash(kill 309)",
+      "Bash(curl -s -o /dev/null -w \"首页: HTTP %{http_code}\\\\n\" http://localhost:8080/)",
+      "Bash(curl -s -X POST http://localhost:8080/api/login -H \"Content-Type: application/json\" -d '{\"username\":\"admin\",\"password\":\"admin123\"}')"
+    ]
+  }
+}

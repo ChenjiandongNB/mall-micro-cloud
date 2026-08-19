@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: mall-seckill-service
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: 192.168.80.129:8848
+      config:
+        namespace: ${spring.profiles.active:public}
+cache:
+  bloom:
+    name: seckill-activity-bloom
+    expectedInsertions: 10000
+    falseProbability: 0.1

@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: mall-consumer-service
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: 192.168.80.129:8848
+      config:
+        namespace: ${spring.profiles.active:public}
+
+---
+spring:
+  cloud:
+    function:
+      definition: deleteCartInput;updateOrderStatusInput;orderCheckInput;syncDataInput
+    stream:
+      bindings:
+        #删除购物车
+        deleteCartInput-in-0:
+          destination: deletecart
+          group: delelet-cart-group
+          consumer:
+            max-attempts: 3 # 消费最大重试次数
+            concurrency: 3 # 线程数
+        updateOrderStatusInput-in-0:
+          destination: updateOrder
+          group: update-order-group
+          consumer:
+            max-attempts: 3 # 消费最大重试次数
+
+        orderCheckInput-in-0:
+          destination: checkorder
+          group: check-Order-group
+          consumer:
+            max-attempts: 3 # 消费最大重试次数
+
+        syncDataInput-in-0:
+          destination: sync_skuinfo
+          group: sync-skuinfo-group
+          consumer:
+            max-attempts: 3 # 消费最大重试次数

@@ -1,0 +1,78 @@
+server:
+  port: 10000
+
+spring:
+  application:
+    name: mall-test-service
+  config:
+    import:
+      - nacos:application-test.yml
+  cloud:
+    nacos:
+      server-addr: 192.168.80.129:8848
+    sentinel:
+      transport:
+        dashboard: 192.168.80.129:8858
+    stream:
+      rocketmq:
+        binder:
+          name-server: 192.168.80.129:9876
+      bindings:
+        testOutput-out-0:
+          destination: testA
+          group: test-producer-group
+        testInput-in-0:
+          destination: testA
+          group: test-consumer-group
+          consumer:
+            max-attempts: 3
+        testOutput-out-1:
+          destination: testB
+          group: test-producer-batch-group
+          producer:
+            partition-key-extractor-name: orderPartitionKeyExtractor
+            partition-count: 3
+        testMultipleInputOne-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+            orderly: true
+        testMultipleInputTwo-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+            orderly: true
+        testMultipleInputThree-in-0:
+          destination: testB
+          group: test-multiple-consumer-group
+          consumer:
+            max-attempts: 3
+            orderly: true
+        testOutput-out-2:
+          destination: orderTopic
+          group: test-order-producer-group
+        testOrderInput-in-0:
+          destination: orderTopic
+          group: test-order-consumer-group
+    function:
+      definition: testInput;testMultipleInputOne;testMultipleInputTwo;testMultipleInputThree;testOrderInput
+  data:
+    redis:
+      host: 192.168.80.129
+      port: 6379
+      password: 123456
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+
+feign:
+  sentinel:
+    enabled: true
+
+jwt:
+  secret-key: MDk4ZjZiY2Q0NjIxZDM3M2NhZGU0ZTgzMjYyN2I0ZjY
+  expire-time: 3600000

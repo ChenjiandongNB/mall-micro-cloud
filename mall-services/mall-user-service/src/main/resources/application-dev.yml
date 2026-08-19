@@ -1,0 +1,13 @@
+server:
+  port: 9002
+
+spring:
+  config:
+    import:
+      - nacos:mysql.yml?group=USER_GROUP
+      - nacos:mybatis.yml
+      - nacos:log.yml
+      - nacos:knife4j.yml
+      - nacos:sentinel.yml
+      - nacos:jwt.yml
+      - nacos:redis.yml

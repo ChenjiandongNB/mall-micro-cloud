@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: mall-cart-service
+
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: 192.168.80.129:8848
+      config:
+        namespace: ${spring.profiles.active:public}

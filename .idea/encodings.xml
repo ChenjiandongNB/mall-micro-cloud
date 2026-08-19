@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/../code-generator-java1/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/../code-generator-java1/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-api/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-common/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-gateway/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-cart-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-cart-service/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-consumer-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-es-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-order-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-order-service/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-oss-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-pay-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-product-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-product-service/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-scheduler-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-seckill-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-seckill-service/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-test-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-user-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/mall-user-service/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/mall-services/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
+  </component>
+</project>
