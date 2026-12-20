@@ -8,14 +8,14 @@ spring:
     web-application-type: reactive
   cloud:
     nacos:
-      server-addr: 192.168.80.129:8848          # [原有] Nacos 注册中心地址
+      server-addr: ${NACOS_SERVER_ADDR}
 
     gateway:
       # ========== 全局默认过滤器 ==========
       default-filters:
         # [原有] 鉴权过滤器，放行登录、注册、商品、测试接口
         # [新增] 在末尾加了 /api/aliyun/oss/**，让 OSS 上传接口无需登录
-        - Auth=/api/user/login,/api/user/register,/api/product/**,/api/test/**,/api/aliyun/oss/**,/api/page/generate/**,/api/pay/alipay/pay,/api/pay/alipay/notify,/api/pay/alipay/return,/api/search/**,/api/seckill/**
+        - Auth=/api/user/login,/api/user/register,/api/product/**,/api/test/**,/api/aliyun/oss/**,/api/page/generate/**,/api/pay/alipay/pay,/api/pay/alipay/notify,/api/pay/alipay/return,/api/search/**,/api/v1/**,/api/seckill/**
 
         # [原有] 给所有请求头添加 X-Gateway-Secret，用于内部服务鉴权
         - SetRequestHeader=X-Gateway-Secret, mall-micro-8080
@@ -89,6 +89,15 @@ spring:
           filters:
             - StripPrefix=2
 
+        # AI 智能搜索：/api/v1/search/** -> mall-aisearch-service:/search/**
+        # 使用独立前缀，不影响原有 /api/search/** 的 ES 搜索。
+        - id: mall-aisearch-service
+          uri: lb://mall-aisearch-service
+          predicates:
+            - Path=/api/v1/**
+          filters:
+            - StripPrefix=2
+
         - id: seckill-route
           uri: lb://mall-seckill-service
           predicates:
@@ -122,14 +131,14 @@ spring:
     # ========== [原有] Sentinel 熔断限流配置 ==========
     sentinel:
       transport:
-        dashboard: 192.168.80.129:8858
+        dashboard: ${SENTINEL_DASHBOARD}
       eager: true
       web-context-unify: false
   data:
     redis:
-      host: 192.168.80.129
+      host: ${REDIS_HOST}
       port: 6379
-      password: 123456
+      password: ${REDIS_PASSWORD}
       lettuce:
         pool:
           max-active: 20
@@ -150,5 +159,5 @@ knife4j:
 
 # ========== [原有] JWT 密钥配置（用于网关鉴权） ==========
 jwt:
-  secret-key: MDk4ZjZiY2Q0NjIxZDM3M2NhZGU0ZTgzMjYyN2I0ZjY
+  secret-key: ${JWT_SECRET_KEY}
   expire-time: 3600000

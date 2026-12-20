@@ -17,13 +17,13 @@ import java.util.List;
 public interface IOrderItemsService extends IService<OrderItems> {
     /**
      * 获取订单明细
-     * @param orderId
+     * @param orderId 订单ID（雪花算法生成的String类型）
      */
-    List<OrderItemsDTO> listByOrderId(Long orderId);
+    List<OrderItemsDTO> listByOrderId(String orderId); // 【修改】参数类型 Long → String
 
     /**
      * 按订单ID删除订单明细
-     * @param orderId
+     * @param orderId 订单ID（雪花算法生成的String类型）
      */
-    void removeByOrderId(Long orderId);
+    void removeByOrderId(String orderId); // 【修改】参数类型 Long → String
 }

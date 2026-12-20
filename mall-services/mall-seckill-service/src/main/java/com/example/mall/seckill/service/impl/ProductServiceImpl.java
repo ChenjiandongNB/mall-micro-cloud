@@ -1,11 +1,12 @@
 package com.example.mall.seckill.service.impl;
 
+import com.alibaba.fastjson2.JSON;
 import com.example.mall.api.seckill.dto.SeckillActivityDTO;
 import com.example.mall.api.seckill.dto.SeckillGoodsDTO;
 import com.example.mall.api.seckill.dto.StockDeductDTO;
-import com.example.mall.common.filter.CacheBloomFilter;
 import com.example.mall.common.constant.ResultCodeEnum;
 import com.example.mall.common.exception.BusinessException;
+import com.example.mall.common.filter.CacheBloomFilter;
 import com.example.mall.seckill.service.IPageService;
 import com.example.mall.seckill.service.IProductService;
 import com.example.mall.seckill.service.ISeckillActivityService;
@@ -14,11 +15,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
@@ -33,6 +37,9 @@ public class ProductServiceImpl implements IProductService {
     private RedisTemplate<String, Object> redisTemplate;
     @Autowired
     private CacheBloomFilter<String> cacheBloomFilter;
+    @Autowired
+    private StreamBridge streamBridge;
+
     @Override
     public List<SeckillGoodsDTO> listTodaySeckillGoods() {
         // 获取今天的活动
@@ -114,6 +121,13 @@ public class ProductServiceImpl implements IProductService {
             if (count > 0) {
                 Long remainCount = redisTemplate.opsForValue().decrement(stockKey);
                 log.info("库存扣减成功，剩余库存: {}", remainCount);
+                // 在扣减 Redis 成功后添加：
+                Map<String, Object> msg = new HashMap<>();
+                msg.put("activityId", stockDeductDTO.getActivityId());
+                msg.put("skuId", stockDeductDTO.getSkuId());
+                msg.put("quantity", stockDeductDTO.getQuantity());
+                streamBridge.send("stockSync-out-0", JSON.toJSONString(msg));
+
             } else {
                 log.warn("库存不足，当前库存: {}", count);
                 throw new BusinessException(ResultCodeEnum.STOCK_SHORTAGE);

@@ -1,9 +1,12 @@
 package com.example.mall.api.seckill;
 
 import com.example.mall.api.seckill.dto.SeckillGoodsDTO;
+import com.example.mall.api.seckill.dto.StockDeductDTO;
 import com.example.mall.common.vo.Result;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.List;
 
@@ -17,4 +20,7 @@ public interface SeckilProductFeignClient {
     
     @GetMapping("/product/loadStockCache")
     void loadStockCache();
+    @PutMapping("/product/syncStockToDb")
+    void syncStockToDb(@RequestBody StockDeductDTO dto);
+
 }

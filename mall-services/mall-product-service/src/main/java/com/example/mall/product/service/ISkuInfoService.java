@@ -33,4 +33,8 @@ public interface ISkuInfoService extends IService<SkuInfo> {
      */
     void decreaseStock(Map<Long, Integer> deductMap);
 
+    // 在接口中新增：
+    void restoreStock(Map<Long, Integer> restoreMap);
+
+
 }

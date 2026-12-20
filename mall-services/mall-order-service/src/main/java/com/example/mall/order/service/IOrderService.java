@@ -22,9 +22,8 @@ public interface IOrderService {
     Page<OrderDTO> page(OrderQueryDTO query);
 
     /**
-     * 按订单ID删除订单
-     * @param orderId
-     * @return
+     * 按订单ID删除订单（同时回滚库存）
+     * @param orderId 订单ID（雪花算法生成的String类型）
      */
-    void removeById(Long orderId);
+    void removeById(String orderId); // 【修改】参数类型 Long → String
 }

@@ -31,9 +31,9 @@ public class OrderController {
         return Result.success(orderService.page(query));
     }
 
-    @Operation(summary = "删除订单")
+    @Operation(summary = "删除订单（同时回滚库存）")
     @DeleteMapping("/remove/{orderId}")
-    public Result removeById(@PathVariable Long orderId) {
+    public Result removeById(@PathVariable String orderId) { // 【修改】参数类型 Long → String，与Service层保持一致
         orderService.removeById(orderId);
         return Result.success();
     }

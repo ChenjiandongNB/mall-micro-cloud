@@ -20,4 +20,7 @@ public interface ISeckillGoodsService extends IService<SeckillGoods> {
      * 按活动id修改
      */
     Boolean updateByActivityId(SeckillGoodsUpdateDTO seckillGoods);
+
+    Boolean decreaseDbStock(Integer activityId, String skuId, Integer quantity);
+
 }   

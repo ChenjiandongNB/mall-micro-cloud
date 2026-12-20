@@ -71,5 +71,26 @@ public class SkuInfoServiceImpl extends ServiceImpl<SkuInfoMapper, SkuInfo> impl
         // 批量更新
         baseMapper.updateById(updateList);
     }
+    @Override
+    public void restoreStock(Map<Long, Integer> restoreMap) {
+        // 安全检查
+        if (restoreMap == null || restoreMap.isEmpty()) {
+            return;
+        }
+        // 提取商品ID
+        List<Long> skuIds = restoreMap.keySet().stream().collect(Collectors.toList());
+        // 查询商品信息
+        List<SkuInfo> skuInfos = baseMapper.selectByIds(skuIds);
+        // 提取更新数据
+        List<SkuInfo> updateList = new ArrayList<>();
+        for (SkuInfo skuInfo : skuInfos) {
+            // 恢复库存（做加法）
+            skuInfo.setNum(skuInfo.getNum() + restoreMap.get(skuInfo.getId()));
+            updateList.add(skuInfo);
+        }
+        // 批量更新
+        baseMapper.updateById(updateList);
+    }
+
 
 }

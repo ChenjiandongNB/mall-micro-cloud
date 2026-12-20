@@ -40,4 +40,11 @@ public class SkuInfoController {
         List<SkuInfoDTO> list = JsonUtils.toList(skuInfos, SkuInfoDTO.class);
         return Result.success(list);
     }
+    @Operation(summary = "恢复库存")
+    @PutMapping("/restoreStock")
+    public Result restoreStock(@RequestBody Map<Long, Integer> restoreMap) {
+        skuInfoService.restoreStock(restoreMap);
+        return Result.success();
+    }
+
 }

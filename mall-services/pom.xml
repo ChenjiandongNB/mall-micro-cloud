@@ -23,6 +23,7 @@
         <module>mall-es-service</module>
         <module>mall-seckill-service</module>
         <module>mall-scheduler-service</module>
+        <module>mall-aisearch-service</module>
     </modules>
 
     <properties>
@@ -107,6 +108,11 @@
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+        </dependency>
+        <!-- OpenFeign：供 AI 搜索中转服务调用 Python FastAPI -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
         </dependency>
         <dependency>
             <groupId>com.alibaba.cloud</groupId>

@@ -13,7 +13,7 @@ spring:
 spring:
   cloud:
     function:
-      definition: deleteCartInput;updateOrderStatusInput;orderCheckInput;syncDataInput
+      definition: deleteCartInput;updateOrderStatusInput;orderCheckInput;syncDataInput;stockSyncInput
     stream:
       bindings:
         #删除购物车
@@ -40,3 +40,10 @@ spring:
           group: sync-skuinfo-group
           consumer:
             max-attempts: 3 # 消费最大重试次数
+
+        stockSyncInput-in-0:
+          destination: stock-sync-topic
+          group: seckill-stock-group
+          consumer:
+            max-attempts: 3
+            concurrency: 3

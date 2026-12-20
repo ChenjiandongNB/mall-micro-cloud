@@ -5,7 +5,6 @@ package com.example.mall.common.config;
 import com.example.mall.common.interceptor.AuthorizationInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -15,16 +14,16 @@ public class WebConfig implements WebMvcConfigurer {
 //    private LoginInterceptor loginInterceptor;  // ⬅️ 注入拦截器（这个你得加上）
     @Autowired
     private AuthorizationInterceptor authorizationInterceptor;  // ← 加上这一行！
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**") // 所有接口
-                .allowCredentials(true) // 是否发送 Cookie
-                .allowedOriginPatterns("*") // 支持域
-                .allowedMethods("GET","POST","PUT","DELETE","OPTIONS") // 放行请求方式
-                .maxAge(3600) // OPTIONS预检有效期(秒)，1小时不用重复预检
-                .allowedHeaders("*") // 放行所有请求头
-                .exposedHeaders("*"); // 暴露所有请求头
-    }
+//    @Override
+//    public void addCorsMappings(CorsRegistry registry) {
+//        registry.addMapping("/**") // 所有接口
+//                .allowCredentials(true) // 是否发送 Cookie
+//                .allowedOriginPatterns("*") // 支持域
+//                .allowedMethods("GET","POST","PUT","DELETE","OPTIONS") // 放行请求方式
+//                .maxAge(3600) // OPTIONS预检有效期(秒)，1小时不用重复预检
+//                .allowedHeaders("*") // 放行所有请求头
+//                .exposedHeaders("*"); // 暴露所有请求头
+//    }
 
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authorizationInterceptor)

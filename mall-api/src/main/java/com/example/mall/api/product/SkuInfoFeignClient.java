@@ -17,4 +17,9 @@ public interface SkuInfoFeignClient {
 
     @GetMapping( "/skuInfo/listAll")
     public Result<List<SkuInfoDTO>> listAll();
+
+    // ✅ 新增：恢复库存
+    @PutMapping("/skuInfo/restoreStock")
+    Result restoreStock(@RequestBody Map<Long, Integer> restoreMap);
+
 }

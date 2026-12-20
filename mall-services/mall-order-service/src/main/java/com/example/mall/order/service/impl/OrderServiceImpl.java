@@ -130,8 +130,26 @@ public class OrderServiceImpl implements IOrderService {
         return result;
     }
     @Override
-    public void removeById(Long orderId) {
+    public void removeById(String orderId) { // 【修改】参数类型 Long → String，雪花算法生成的订单ID是String
+        // 1. 先查询订单明细，获取要恢复的库存数据
+        List<OrderItemsDTO> orderItemsList = orderItemsService.listByOrderId(orderId);
+
+        // 2. 构建恢复库存的 Map<skuId, quantity>
+        if (orderItemsList != null && !orderItemsList.isEmpty()) {
+            Map<Long, Integer> restoreMap = orderItemsList.stream()
+                    .collect(Collectors.toMap(
+                            OrderItemsDTO::getSkuId,   // 【修复】listByOrderId已查询skuId字段，此处不会为null
+                            OrderItemsDTO::getQuantity
+                    ));
+            // 3. 远程调用商品服务恢复库存
+            skuInfoFeignClient.restoreStock(restoreMap);
+            System.out.println("库存回滚成功");
+        }
+
+        // 4. 删除订单
         orderInfoService.removeById(orderId);
         orderItemsService.removeByOrderId(orderId);
+        System.out.println("删除订单成功");
     }
+
 }

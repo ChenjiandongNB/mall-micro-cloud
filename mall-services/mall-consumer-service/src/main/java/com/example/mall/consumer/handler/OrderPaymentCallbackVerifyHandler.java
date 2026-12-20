@@ -85,8 +85,10 @@ public class OrderPaymentCallbackVerifyHandler {
                     orderInfoFeignClient.update(updateDTO);
                     System.out.println("回查成功");
                 }else {
-                    orderFeignClient.removeById(Long.parseLong(orderId));
-                    System.out.println("删除订单");
+                    // 【修改】去掉 Long.parseLong，直接传String类型的orderId，与Feign接口保持一致
+                    // 订单服务内部会先回滚库存再删除订单
+                    orderFeignClient.removeById(orderId);
+                    System.out.println("删除订单（同时回滚库存）");
                 }
 
             } catch (Exception e) {

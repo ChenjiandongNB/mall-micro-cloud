@@ -9,6 +9,8 @@ import java.io.Serializable;
 @Data
 public class OrderItemsDTO implements Serializable {
     private static final long serialVersionUID = 1L;
+    @Schema(description = "商品SKU ID")
+    private Long skuId;          // ✅ 新增这个字段
     @Schema(description = "销售价格")
     private Double price;
     @Schema(description = "购买数量")

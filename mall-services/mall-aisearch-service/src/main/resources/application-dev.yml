@@ -1,0 +1,21 @@
+server:
+  port: 9011
+
+spring:
+  config:
+    import:
+      - nacos:log.yml
+      - nacos:knife4j.yml
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            logger-level: full
+            connect-timeout: 10000
+            read-timeout: 360000
+
+# Python AI 服务地址。容器部署时改为 Python 容器服务名。
+ai:
+  python:
+    base-url: http://127.0.0.1:9010

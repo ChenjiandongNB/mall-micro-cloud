@@ -10,3 +10,5 @@ spring:
       - nacos:redis.yml
       - nacos:jwt.yml
       - nacos:thymeleaf.yml?group=SECKILL_GROUP
+      - nacos:mq_seckill.yml?group=PAY_SECKILL
+      - nacos:mq.yml

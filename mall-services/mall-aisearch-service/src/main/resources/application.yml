@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: mall-aisearch-service
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR}
+      config:
+        namespace: ${spring.profiles.active:public}

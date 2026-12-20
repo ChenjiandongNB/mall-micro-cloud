@@ -43,4 +43,14 @@ public class SeckillGoodsServiceImpl extends ServiceImpl<SeckillGoodsMapper, Sec
                 .eq(SeckillGoods::getActivityId, seckillGoods.getActivityId())
                 .update(seckillGoodsEntity);
     }
+
+    @Override
+    public Boolean decreaseDbStock(Integer activityId, String skuId, Integer quantity) {
+        LambdaUpdateChainWrapper<SeckillGoods> wrapper = new LambdaUpdateChainWrapper<>(baseMapper);
+        return wrapper.eq(SeckillGoods::getActivityId, activityId)
+                .eq(SeckillGoods::getSkuId, skuId)
+                .setSql("store_count = store_count - " + quantity)
+                .update();
+    }
+
 }

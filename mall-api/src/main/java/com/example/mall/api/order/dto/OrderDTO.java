@@ -12,7 +12,7 @@ import java.util.List;
 public class OrderDTO implements Serializable {
     private static final long serialVersionUID = 1L;
     @Schema(description = "订单编号")
-    private Long orderId;
+    private String orderId; // 【修改】Long → String，雪花算法生成的订单ID是String
     @Schema(description = "下单时间")
     private LocalDateTime createTime;
     @Schema(description = "总金额")

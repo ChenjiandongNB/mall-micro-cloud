@@ -23,18 +23,19 @@ import java.util.List;
 @Service
 public class OrderItemsServiceImpl extends ServiceImpl<OrderItemsMapper, OrderItems> implements IOrderItemsService {
     @Override
-    public List<OrderItemsDTO> listByOrderId(Long orderId) {
+    public List<OrderItemsDTO> listByOrderId(String orderId) { // 【修改】参数类型 Long → String，因为订单ID是雪花算法生成的String
         // 创建条件构造器
         LambdaQueryChainWrapper<OrderItems> queryChainWrapper = new LambdaQueryChainWrapper<>(this.baseMapper);
         List<OrderItems> list = queryChainWrapper.eq(OrderItems::getOrderId, orderId)
-                .select(OrderItems::getSkuName, OrderItems::getImage, OrderItems::getPrice, OrderItems::getQuantity)
+                // 【修改】增加 OrderItems::getSkuId，否则转换DTO后skuId为null，后续Collectors.toMap会抛NPE
+                .select(OrderItems::getSkuId, OrderItems::getSkuName, OrderItems::getImage, OrderItems::getPrice, OrderItems::getQuantity)
                 .list();
         // 转换DTO
         return JsonUtils.toList(list, OrderItemsDTO.class);
     }
 
     @Override
-    public void removeByOrderId(Long orderId) {
+    public void removeByOrderId(String orderId) { // 【修改】参数类型 Long → String，与listByOrderId保持一致
         LambdaUpdateChainWrapper<OrderItems> updateChainWrapper =
                 new LambdaUpdateChainWrapper<>(baseMapper);
         updateChainWrapper.eq(OrderItems::getOrderId,orderId).remove();
