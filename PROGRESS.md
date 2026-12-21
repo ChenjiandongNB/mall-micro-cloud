@@ -2,13 +2,30 @@
 
 ## 下次从这里开始
 
-**第一问：同一款手机有黑色 256 GB 和白色 256 GB 两种规格。用户把黑色款加进购物车，购物车应该记 SPU ID 还是 SKU ID？为什么？**
+**购物车模拟面试第一问（已提问，尚未作答）**
 
-先听回答。然后打开 [CartController.addToCar(Cart)](mall-services/mall-cart-service/src/main/java/com/example/mall/cart/controller/CartController.java) 的 `POST /cart/add`，跟进 [CartServiceImpl.addToCart(Cart)](mall-services/mall-cart-service/src/main/java/com/example/mall/cart/service/impl/CartServiceImpl.java)。这两个方法都有重载，先读参数是单个 `Cart` 的版本。第一轮只看生成购物车记录 ID、查询旧记录和更新数量的几行。
+购物车用 MySQL 建一张表也能实现。结合项目里加购和查询的实际流程，你为什么选 MongoDB？这样选有什么代价？
 
-已经讲过品牌、SPU 和 SKU 的区别。能算出两款手机分别提供 3 × 2 和 4 × 3 种组合时，共有 2 个 SPU、18 个 SKU。尚未独立复述购物车的调用流程。暂时不用重讲虚拟机部署，也不用先启动项目。
+一次只问一题，先听回答，再点评并追问。先让学习者用自己的话说清楚取舍，再讨论同一用户重复加购、并发丢失更新和批量查询。模拟面试后按用户登录、网关鉴权、商品与库存、普通下单的顺序继续。暂不改动购物车代码。
 
-## 第一课用同一组数据走两遍
+## 2026-12-21 购物车学习交接
+
+### 能独立讲清的内容
+
+- **单个加购。** 已口头复述单条加购中的查旧、累加和写回。复习时从 [CartController.addToCar(Cart)](mall-services/mall-cart-service/src/main/java/com/example/mall/cart/controller/CartController.java) 跟到 [CartServiceImpl.addToCart(Cart)](mall-services/mall-cart-service/src/main/java/com/example/mall/cart/service/impl/CartServiceImpl.java)。用户 ID 和 SKU ID 拼成同一条购物车记录的主键。再次加购先用 `findById` 查旧记录，数量相加后用 `save` 写回。能解释为什么同一用户加同一 SKU 只保留一条记录。
+- **批量查询思路。** 已主动指出 `forEach` 里逐条查库的问题，能提出收集 ID、一次查回已有记录、按 ID 匹配再累加。能判断 `HashMap` 同一个键再次 `put` 会覆盖旧值。还没有独立实现或测试优化方案。
+- **用户身份。** 能举例说明请求体里的 `userId` 可被改成别人的 ID。后续读登录和网关时，再追踪用户身份如何传到业务服务。
+
+### 需要复习和验证的内容
+
+- **按代码走一遍。** 已看过批量加购、`page` 和 `list`。复习 `map(Cart::getId)` 取出的值、`id` 与 `user_id` 的区别、分页总数与当前页条数，以及 [JsonUtils.toList](mall-common/src/main/java/com/example/mall/common/util/JsonUtils.java) 如何把实体列表转成 DTO 列表。
+- **并发与批量写入。** 主键唯一仍可能丢失数量更新。现有批量加购逐条 `findById`，再按 ID 批量 `remove` 和 `insertAll`。删除后插入失败有丢数据风险。批量查库、用 Map 匹配及原子累加都只讨论过，业务代码保持原样。
+- **下单后清车。** 已定位订单发消息和消费者调用购物车删除接口的代码。首次删除失败时，30 秒去重键会不会拦住重试，留到消息消费部分验证。
+- **回家先测。** 在获准使用的隔离环境里，用下表的同一组数据验证顺序加购，再测两次并发加购。此次仅核对代码和口头回答，没有调用接口、连接数据库或做并发测试。
+
+## 购物车复盘用例
+
+此前已区分品牌、SPU 和 SKU。能算出两款手机各有 3 × 2 和 4 × 3 种组合时，共有 2 个 SPU、18 个 SKU。
 
 用户编号是字符串 `"1"`。同一 SPU 下，黑色款 SKU 为 `"101"`，白色款为 `"102"`。以下都是模拟输入和预期结果。
 
@@ -20,7 +37,7 @@
 
 对照 [Cart.java](mall-services/mall-cart-service/src/main/java/com/example/mall/cart/domain/entity/Cart.java) 找 `@Document`、`@Id`、`@Field`。这里的购物车存在 MongoDB 的 `cart` 集合里。分清购物车文档 ID、SKU ID、想买的数量 `quantity` 和商品库存 `num`。商品表映射见 [SpuInfo](mall-services/mall-product-service/src/main/java/com/example/mall/product/domain/entity/SpuInfo.java) 和 [SkuInfo](mall-services/mall-product-service/src/main/java/com/example/mall/product/domain/entity/SkuInfo.java)。
 
-**复述关卡**：不看代码，讲清第二次加购怎样找到旧记录、数量怎样从 2 变成 3、哪一步写入了 MongoDB。讲完再追问「起始数量为 2，两个请求同时各加 1，为什么最后可能只看到 3？」先画读写顺序，之后再讨论原子更新。
+**复述进度。** 已能解释第二次加购时数量从 2 变成 3 的过程。面试时再追问「起始数量为 2，两个请求同时各加 1，为什么最后可能只看到 3？」先画读写顺序，之后再讨论原子更新。
 
 ## 后续阅读顺序与面试重点
 
@@ -43,7 +60,7 @@
 - [ ] **普通订单并发**。库存 10，两张不同订单各买 7，目标是仅一张成功且剩 3。重点检查先查库存、Java 计算、按 ID 写回这三个动作的顺序。
 - [ ] **秒杀数量与消息重试**。先确认是否限购一件。若允许买 2 件，对比 Redis 的单次减一操作和消息里的 `quantity`。分别测重复投递、两笔相同内容的有效订单、首次消费中途失败。现有消费者用消息正文生成 60 秒去重键，结果需要逐项核实。
 
-## 本次交接记录
+## 历史交接记录（c1aa29f）
 
 - 本次保留已有的订单取消回库、秒杀库存同步、AI 搜索 Java 服务及相关配置改动。AI 搜索还需要独立的 Python 服务。已有实现的正确性留给上面的用例验证。
 - 从 Git 暂存区导出独立副本，用 JDK 17、Maven 3.9.9 离线执行 `test-compile`，17 个模块均通过。此次使用兼容旧依赖来源名称的临时 Maven 设置，没有运行测试或连接业务服务。新电脑若缺少依赖，可先读代码。
