@@ -2,11 +2,24 @@
 
 ## 下次从这里开始
 
-**购物车模拟面试第一问（已提问，尚未作答）**
+**用户模块 · BCrypt 密码校验**。先看 [UserInfoServiceImpl.validate](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/UserInfoServiceImpl.java) 中的 `BCrypt.checkpw(password, userInfo.getPassword())`。下次第一问是「同一个密码用 BCrypt 处理两次，结果可能不同，登录时怎么判断密码对不对？」先解释这两个参数分别从哪里来，再讲盐和密码哈希。后续再看登录日志 `@Login4j` 和 AOP。
 
-购物车用 MySQL 建一张表也能实现。结合项目里加购和查询的实际流程，你为什么选 MongoDB？这样选有什么代价？
+在公司先读代码、做小范围练习和独立单测。一次只讲一个问题，结合几行实际代码，先让学习者用自己的话复述。除非主动要求复习，不用重新讲项目介绍或从购物车第一问开始。
 
-一次只问一题，先听回答，再点评并追问。先让学习者用自己的话说清楚取舍，再讨论同一用户重复加购、并发丢失更新和批量查询。模拟面试后按用户登录、网关鉴权、商品与库存、普通下单的顺序继续。暂不改动购物车代码。
+## 2026-12-23 购物车、网关与 JWT 续期交接
+
+### 已学习和能复述的内容
+
+- **购物车**。能解释同一用户按 SKU 合并加购，主键唯一仍可能丢失更新。数量原来是 2，两个请求各加 1，先查后写可能只得到 3。MongoDB 单文档 `$inc`、批量查询和数据归属校验是待改进项，本次没改购物车。
+- **登录与网关**。能复述登录响应头返回 Token、后续请求头携带 Token、网关解析用户 ID 后核对 Redis 中当前凭证的过程。理解白名单、JWT 签名与过期、退出登录和新登录替换旧凭证。网关转发和 Feign 新建请求要分开理解，后者由 [HeaderInterceptor](mall-api/src/main/java/com/example/mall/api/interceptor/HeaderInterceptor.java) 复制允许的请求头。
+- **续期并发**。三个请求带着同一个旧 Token 通过认证后，写 Redis 的顺序和前端收到响应的顺序可能不同。仅在 Redis 中更新成功的请求才能返回新 Token。
+
+### 本次改动和验证范围
+
+- [JwtUtil](mall-common/src/main/java/com/example/mall/common/util/JwtUtil.java) 给每次签发的 JWT 设置独立的 `jti`，避免同一秒内签发相同凭证。`renewTokenIfCurrent` 用 Lua 原子比较旧 Token 并替换新值，同时设置毫秒有效期。登录仍通过 `createTokenAndStore` 创建会话。
+- [AuthGatewayFilterFactory](mall-gateway/src/main/java/com/example/mall/filter/AuthGatewayFilterFactory.java) 在提交成功响应前尝试续期。未更新成功时不下发新凭证。复习时依次看 `beforeCommit`、`renewTokenIfCurrent`、`redisTemplate.execute`，用一个旧值和三个候选新值解释 `KEYS[1]` 与 `ARGV[1..3]`。
+- [网关测试](mall-gateway/src/test/java/com/example/mall/filter/AuthGatewayFilterFactoryTest.java) 的 6 个模拟用例通过，覆盖三个请求竞争、退出、重新登录、Redis 异常、非成功响应和登录白名单。测试使用实际序列化器和模拟 Redis 连接，没有执行真实 Redis Lua。另用前端请求脚本模拟 6 种响应顺序，下一次请求均带上唯一返回的新凭证。前端脚本不在本仓库。
+- **回家待测**。获准后用隔离的 Redis 和测试账号，让三个携带同一凭证的请求都先通过认证，再并发完成。确认只有一个响应带新 Token，Redis 值和前端下一次请求一致，并检查 TTL。还要验证续期前退出或重新登录时旧请求不能覆盖新状态。响应丢失、旧请求在更新后才抵达仍是待处理的边界情况。购物车按下方用例另测，不把以上模拟测试当作真实联调结果。
 
 ## 2026-12-21 购物车学习交接
 

@@ -7,13 +7,17 @@ import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -23,6 +27,15 @@ import java.util.concurrent.TimeUnit;
  */
 @Component
 public class JwtUtil {
+    // 同一份旧 Token 只能被替换一次。已退出或已过期的会话不能靠续期恢复。
+    private static final RedisScript<Long> RENEW_TOKEN = RedisScript.of("""
+            if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+                return 0
+            end
+            redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+            return 1
+            """, Long.class);
+
     /*
     * 1.读取密钥，读取过期时间
     * 2.生成jwt  生成 header(token类型，加密算法）  payload（用户信息）  signature（签名算法）
@@ -67,6 +80,8 @@ public class JwtUtil {
 //                .setHeaderParam("typ", "JWT") // 设置头部信息
                 .setHeader(header) // 设置头部信息
                 .setClaims(claims)        // 自定义载荷
+                // JWT 的时间精度为秒，同一秒签发的凭证也要能区分。
+                .setId(UUID.randomUUID().toString())
                 .setSubject(String.valueOf(userId)) // 主题（一般放用户ID）
                 .setIssuedAt(issuedAt)     // 签发时间
                 .setExpiration(expiration) // 过期时间
@@ -131,6 +146,19 @@ public class JwtUtil {
         redisTemplate.opsForValue().set(redisKey, token, expireSeconds, TimeUnit.SECONDS);
         return token;
     }
+
+    /**
+     * 只为仍匹配的登录凭证续期。并发请求中只有更新成功的一方可以下发新 Token。
+     */
+    public Optional<String> renewTokenIfCurrent(String oldToken, Claims claims) {
+        Long userId = Long.valueOf(claims.getSubject());
+        String newToken = createToken(userId, claims);
+        String redisKey = tokenPrefix + ":" + userId;
+        // 两个 Token 沿用登录时的值序列化方式，PX 的有效期参数传毫秒数。
+        Long updated = redisTemplate.execute(RENEW_TOKEN, List.of(redisKey), oldToken, newToken, expireTime);
+        return Long.valueOf(1L).equals(updated) ? Optional.of(newToken) : Optional.empty();
+    }
+
     /**
      * 完整验证：JWT 有效性 + Redis 存在性 + 黑名单检查
      *

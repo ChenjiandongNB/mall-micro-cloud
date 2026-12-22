@@ -7,11 +7,13 @@ import com.example.mall.common.vo.Result;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -19,10 +21,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
 import java.util.*;
 
+@Slf4j
 @Component
 public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthGatewayFilterFactory.Config> {
 
@@ -61,7 +65,7 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
      *     <li>白名单放行：对配置的公开路径（如登录、注册、文档等）直接放行，不进行 Token 校验</li>
      *     <li>Token 校验：从请求头中提取 Authorization Token，校验其有效性（是否为空、是否过期）</li>
      *     <li>用户信息提取：解析 Token 中的用户 ID 等信息，存入请求头传递给下游微服务</li>
-     *     <li>Token 刷新：Token 有效时自动生成新 Token 放入响应头，实现无感知续期</li>
+     *     <li>Token 刷新：仅在 Redis 原子更新成功后将新 Token 放入响应头</li>
      * </ul>
      *
      * @param config 过滤器配置对象(自定义），包含白名单路径列表（patterns）和末尾斜杠匹配策略（matchTrailingSlash）
@@ -123,34 +127,16 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
                     // 3.1 从 Token 中解析用户信息
                     Claims claims = jwtUtil.parseToken(token);
                     String userId = claims.getSubject();
-                    String username = (String) claims.get("username");
-                    String email = (String) claims.get("email");
 
-                    // 3.2 将用户信息传递给下游服务
-                    // 构造新的请求对象，在保留所有原有请求头的基础上，添加用户 ID 头
-                    // 下游微服务可通过 @RequestHeader("X-User-Id") 获取当前用户 ID
-                    // 3.2 将用户信息传递给下游服务
+                    // 3.2 将用户 ID 传给下游服务
                     ServerHttpRequest newRequest = request.mutate()
                             .header("X-User-Id", userId)
                             .header("X-Gateway-Secret", "mall-micro-8080")
                             .build();
-                    // 3.3 刷新 Token（无感知续期）
-                    // 使用用户信息重新生成新 Token，延长有效时间
-                    Map<String, Object> map = new HashMap<>();
-                    map.put("userId", userId);
-                    map.put("username", username);
-                    map.put("email", email);
-                    // 生成Token
-                    String newToken = jwtUtil.createTokenAndStore(Long.parseLong(userId), claims);
 
-                    // 执行后续过滤器链（使用新的请求对象），并在所有过滤器执行完毕后
-                    // 通过 then(Mono.fromRunnable(...)) 在响应返回前将新 Token 放入响应头
-                    return chain.filter(exchange.mutate().request(newRequest).build())
-                            .then(Mono.fromRunnable(() -> {
-                                // 在响应头中设置新 Token，客户端可将其保存用于后续请求
-                                response.getHeaders().set(HttpHeaders.AUTHORIZATION, newToken);
-                            }));
-
+                    // 3.3 在响应头提交之前续期，避免业务处理期间提前替换旧 Token。
+                    response.beforeCommit(() -> renewToken(response, token, claims));
+                    return chain.filter(exchange.mutate().request(newRequest).build());
                 } catch (Exception e) {
                     // Token 解析失败（格式错误、签名无效等），视为 Token 无效，返回过期错误
 //                    return writeErrorResponse(response, ResultCodeEnum.TOKEN_EXPIRED);
@@ -197,7 +183,25 @@ public class AuthGatewayFilterFactory extends AbstractGatewayFilterFactory<AuthG
         };
     }
 
+    private Mono<Void> renewToken(ServerHttpResponse response, String oldToken, Claims claims) {
+        // 受保护的接口只有续期成功才返回凭证，不能透传下游的旧值。
+        response.getHeaders().remove(HttpHeaders.AUTHORIZATION);
+        HttpStatusCode status = response.getStatusCode();
+        if (status != null && !status.is2xxSuccessful()) {
+            return Mono.empty();
+        }
 
+        return Mono.fromCallable(() -> jwtUtil.renewTokenIfCurrent(oldToken, claims))
+                .subscribeOn(Schedulers.boundedElastic())
+                .doOnNext(result -> result.ifPresent(token ->
+                        response.getHeaders().set(HttpHeaders.AUTHORIZATION, token)))
+                .onErrorResume(e -> {
+                    // 续期失败不应改变已经完成的业务结果，也不下发未确认的 Token。
+                    log.warn("Token 续期失败，跳过本次续期：{}", e.getClass().getSimpleName());
+                    return Mono.empty();
+                })
+                .then();
+    }
 
     /**
      * 配置类
