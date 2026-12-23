@@ -2,9 +2,27 @@
 
 ## 下次从这里开始
 
-**用户模块 · BCrypt 密码校验**。先看 [UserInfoServiceImpl.validate](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/UserInfoServiceImpl.java) 中的 `BCrypt.checkpw(password, userInfo.getPassword())`。下次第一问是「同一个密码用 BCrypt 处理两次，结果可能不同，登录时怎么判断密码对不对？」先解释这两个参数分别从哪里来，再讲盐和密码哈希。后续再看登录日志 `@Login4j` 和 AOP。
+**下次第一问（还没有独立复述）**
 
-在公司先读代码、做小范围练习和独立单测。一次只讲一个问题，结合几行实际代码，先让学习者用自己的话复述。除非主动要求复习，不用重新讲项目介绍或从购物车第一问开始。
+调用 `proxy.eat("苹果")` 之后，谁先接到调用？请沿着这一次调用，讲到最后是谁执行了 `eat`。
+
+先听回答。卡住时沿用同一个吃苹果的例子，按创建顺序画出 `person`、`handler` 和 `proxy` 的关系。一次只看几行，先说明变量从哪里来，再看它被谁使用。讲清两个 `invoke` 后，回到 [LoginController.login](mall-services/mall-user-service/src/main/java/com/example/mall/user/controller/LoginController.java) 和 [LoginLogAspect.around](mall-services/mall-user-service/src/main/java/com/example/mall/user/aspect/LoginLogAspect.java)，跟一次 `point.proceed()`。接着再比较 JDK 代理与 CGLIB，最后看 [默认收货地址](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/ShippingAddressServiceImpl.java) 的两步更新。
+
+## 2026-12-23 用户登录、AOP 与动态代理
+
+### 已能用自己的话讲清
+
+- **密码校验**。能复述 [注册](mall-services/mall-user-service/src/main/java/com/example/mall/user/controller/UserInfoController.java) 时生成随机盐、保存哈希，以及 [登录校验](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/UserInfoServiceImpl.java) 时从已保存的字符串读取原参数、用本次输入重新计算并比较的过程。
+- **登录日志**。能指出 [`@Login4j`](mall-common/src/main/java/com/example/mall/common/annotation/Login4j.java) 标记登录方法，环绕通知在 `proceed()` 前准备日志，按正常返回或抛出异常填写备注并保存。能解释 Service 可以直接调用 Mapper 的 `insert`，并主动提出在登录结束后再构建日志。
+- **代理的用途**。能说明静态代理持有原对象并转发调用，也能说出多个方法可以共用一段处理逻辑。仍需独立解释代理类何时生成、谁调用处理器。
+
+### 卡住的地方和验证范围
+
+- **通知类型**。已讨论、待复述。为什么仅用 @After 难以分辨成功与失败？如果密码错误时改为返回 false，返回通知和异常通知中哪一个会触发？
+
+- **两个同名方法**。JDK 示例中，代理对象把方法和实参交给 `handler.invoke`，处理器再用 `method.invoke(target, args)` 调用原对象。商城中 `point.proceed()` 继续执行 Spring 的调用链。不要把示例里的 JDK 代理类当成商城控制器的运行时类型。
+- **独立演示已运行**。在 JDK 17 中用 jBCrypt 0.4 验证了同一输入生成两条不同的记录，两条均能通过原输入校验，换成错误输入后校验失败。吃苹果示例中，直接调用和反射调用均执行了原方法，通过代理调用时还执行了喝水和洗碗。演示未写入仓库。本次没有改动商城源码、启动服务或连接数据库。
+- **回家待测**。获准后在隔离环境用测试账号分别登录成功一次、输错密码一次。对照 `LoginLogAspect` 的断点、接口响应和 `login_log` 新增记录，核对每次是否只写一条、备注是否符合结果。再用模拟异常测试成功日志写入失败时是否进入失败分支并影响登录响应。该风险来自代码阅读，尚未复现。
 
 ## 2026-12-23 购物车、网关与 JWT 续期交接
 
