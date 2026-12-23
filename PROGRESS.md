@@ -2,11 +2,32 @@
 
 ## 下次从这里开始
 
-**下次第一问（还没有独立复述）**
+**商品模块 · 按价格筛选商品**。同款手机有三个在售规格，分别卖 1999、2499、2999 元。其他条件都满足，用户筛选 2000～2600 元时，应该看到哪个规格？为什么这里按 SKU 查价格？
 
-调用 `proxy.eat("苹果")` 之后，谁先接到调用？请沿着这一次调用，讲到最后是谁执行了 `eat`。
+先让学习者说出预期结果，再从商品服务的 `GET /product/page` 开始。先看 [ProductController.page](mall-services/mall-product-service/src/main/java/com/example/mall/product/controller/ProductController.java#L20) 如何接收 [ProductQueryDTO](mall-api/src/main/java/com/example/mall/api/product/dto/ProductQueryDTO.java)，再看 [ProductServiceImpl.page](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L35) 和 [buildPriceCondition](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L127)。一次只看几行，说明参数从哪里来、最后加了什么查询条件。之后再看只填最低价时会怎样。
 
-先听回答。卡住时沿用同一个吃苹果的例子，按创建顺序画出 `person`、`handler` 和 `proxy` 的关系。一次只看几行，先说明变量从哪里来，再看它被谁使用。讲清两个 `invoke` 后，回到 [LoginController.login](mall-services/mall-user-service/src/main/java/com/example/mall/user/controller/LoginController.java) 和 [LoginLogAspect.around](mall-services/mall-user-service/src/main/java/com/example/mall/user/aspect/LoginLogAspect.java)，跟一次 `point.proceed()`。接着再比较 JDK 代理与 CGLIB，最后看 [默认收货地址](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/ShippingAddressServiceImpl.java) 的两步更新。
+## 2026-12-23 用户模块阶段复盘
+
+用户模块的第一轮学习告一段落。先继续商品业务，待各模块学完后再统一复习和改进。算法只讨论了遍历、判断重复和时间复杂度的入门例子，暂不安排刷题。
+
+### 已能用自己的话讲清
+
+- 能说明反射可以按方法名和参数类型找到方法，并调用指定对象。已跟过 `proxy.eat("苹果")` 的执行顺序，能指出代理接口决定了可调用的业务方法。
+- 能用“学校”和“公司”解释两个请求先后清空默认标记、再分别写入时为什么可能出现两个默认地址。对应 [ShippingAddressServiceImpl.saveOrUpdate](mall-services/mall-user-service/src/main/java/com/example/mall/user/service/impl/ShippingAddressServiceImpl.java#L39)。
+- 能解释密码只需要校验，详细地址需要还原，也能提出从已校验的 Token 获取当前用户 ID。复习时对照 [ShippingAddress.detailAddress](mall-services/mall-user-service/src/main/java/com/example/mall/user/domain/entity/ShippingAddress.java#L84) 和 [EncryptHandler](mall-common/src/main/java/com/example/mall/common/util/EncryptHandler.java#L17)。
+
+### 复习时还要区分
+
+- **两个 invoke**。代理把调用交给 `handler.invoke()`，示例中的处理器用 `method.invoke(person, args)` 调用原对象。回到登录日志时，再解释 [LoginLogAspect.around](mall-services/mall-user-service/src/main/java/com/example/mall/user/aspect/LoginLogAspect.java#L50) 中的 `point.proceed()`。
+- **原子性和隔离性**。一起提交或撤销是原子性。若两步写入在同一个生效的 InnoDB 事务中，第一次更新持有的排他锁会让修改同一批已有记录的请求等待。首次新增没有已有地址，需单独验证。
+- **认证和授权**。验证登录身份后，仍要检查地址归属。查询本人地址、修改已有地址时，分别说明可信用户 ID 和地址 ID 应该来自哪里。
+
+### 验证范围和回家待测
+
+本次只核对源码和学习记录。默认地址事务、地址归属校验均为待改进项，未修改业务代码，未连接数据库或运行联调。后续获准后用隔离测试数据验证以下场景。
+
+- 同一用户切换默认地址，分别模拟第二步失败、两个请求并发切换和首次并发新增。核对失败后原默认地址是否保留，成功后默认地址是否唯一。
+- 两个测试用户各有一条地址。验证本人能正常查询和修改，跨用户操作被拒绝，双方原有默认标记保持不变。登录日志用例见下方记录。
 
 ## 2026-12-23 用户登录、AOP 与动态代理
 
