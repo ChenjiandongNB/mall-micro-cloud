@@ -2,9 +2,26 @@
 
 ## 下次从这里开始
 
-**商品模块 · 分页结果怎么返回**。已读到 [一级分类查询](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L146) 的 `flatMap()`。下次第一问：筛选后有 23 个在售 SKU，每页 10 条，查询第 3 页时，`records` 里有几个对象，`total` 是多少？
+**商品详情页 · 改价后，用户看到哪个价格？** 昨天生成的静态页里，黑色 256 GB 手机售价 3999 元。今天只把数据库价格改为 2999 元，用户重新打开昨天的页面地址，会看到多少钱？先让学习者说理由。
 
-先听学习者判断，再接着读 [ProductServiceImpl.page 第 60～79 行](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L60)。跟踪上架条件、选取字段、执行分页和 `setRecords(listDTO)`，能解释返回的 `Page` 为什么能用 `IPage` 接收。然后进入 [getBySpuId](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L162)，看一款手机的规格、颜色和容量怎样组合成详情页数据。
+从 [模板中写入商品数据的位置](mall-services/mall-product-service/src/main/resources/templates/item-template.html#L354) 和 [价格显示位置](mall-services/mall-product-service/src/main/resources/templates/item-template.html#L127) 找证据。接着比较改价后重新生成页面和打开页面时单独查询价格两种做法。普通数据封装快速带过，重点讲并发、数据一致性和面试追问。
+
+## 2026-12-24 商品分页、详情页静态化与 Nacos 实测
+
+### 已能用自己的话讲清
+
+- 筛选后有 23 个在售 SKU，每页 10 条，第 3 页的 `records` 有 3 条，`total` 仍是 23。[分页查询](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L60) 用 `select` 选数据库字段，用 `ProductDTO` 定义接口字段。已认出 `Page` 实现了 `IPage`，复习了多态。
+- 详情页按 SPU 展示一款手机的颜色、容量和所有 SKU，购物车按 SKU 记录用户选中的具体规格。[getBySpuId](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L162) 返回一个详情对象，里面包含多个 SKU。[销售属性查询](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/SaleAttributeValueServiceImpl.java#L28) 一次查出该款的属性值，再按属性名分组、去重。
+
+### 已核对的代码和运行结果
+
+- **Nacos 实测**。商品服务启动后，`dev` 的配置快照已更新。查询注册中心确认 `public` 下有 1 个健康商品实例，`dev` 下有 0 个。[商品服务配置](mall-services/mall-product-service/src/main/resources/application.yml#L7) 指定了 `config.namespace`，未单独指定 `discovery.namespace`。网关按服务名查找实例，开发和生产环境需要分别隔离服务发现范围。
+- **静态化只核对了源码**。[生成接口](mall-services/mall-product-service/src/main/java/com/example/mall/product/controller/PageController.java#L25) 接收 SPU ID，[生成方法](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/PageServiceImpl.java#L32) 用 Thymeleaf 把商品数据写入 HTML，经 Feign 上传到 OSS，再把[同一份页面地址写入该款的各个 SKU](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/SkuInfoServiceImpl.java#L41)。浏览器直接访问这份 HTML 时，可以免去每次浏览都重新查库组装公共详情的开销。尚未验证前端跳转、自动更新或实际性能收益。
+
+### 回家待测
+
+- [ ] 用测试商品生成一次详情页，核对同一 SPU 下各 SKU 的 `htmlUrl`。打开页面，观察浏览器网络请求，确认价格来自哪里。
+- [ ] 只改测试商品价格，对比旧页面和重新生成的页面，核对列表指向的地址。再检查下单时后端如何确定应付价格。
 
 ## 2026-12-24 网关服务发现与商品筛选
 
