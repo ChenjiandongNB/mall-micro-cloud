@@ -2,9 +2,31 @@
 
 ## 下次从这里开始
 
-**商品模块 · 按价格筛选商品**。同款手机有三个在售规格，分别卖 1999、2499、2999 元。其他条件都满足，用户筛选 2000～2600 元时，应该看到哪个规格？为什么这里按 SKU 查价格？
+**商品模块 · 分页结果怎么返回**。已读到 [一级分类查询](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L146) 的 `flatMap()`。下次第一问：筛选后有 23 个在售 SKU，每页 10 条，查询第 3 页时，`records` 里有几个对象，`total` 是多少？
 
-先让学习者说出预期结果，再从商品服务的 `GET /product/page` 开始。先看 [ProductController.page](mall-services/mall-product-service/src/main/java/com/example/mall/product/controller/ProductController.java#L20) 如何接收 [ProductQueryDTO](mall-api/src/main/java/com/example/mall/api/product/dto/ProductQueryDTO.java)，再看 [ProductServiceImpl.page](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L35) 和 [buildPriceCondition](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L127)。一次只看几行，说明参数从哪里来、最后加了什么查询条件。之后再看只填最低价时会怎样。
+先听学习者判断，再接着读 [ProductServiceImpl.page 第 60～79 行](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L60)。跟踪上架条件、选取字段、执行分页和 `setRecords(listDTO)`，能解释返回的 `Page` 为什么能用 `IPage` 接收。然后进入 [getBySpuId](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L162)，看一款手机的规格、颜色和容量怎样组合成详情页数据。
+
+## 2026-12-24 网关服务发现与商品筛选
+
+### 已能用自己的话讲清
+
+- **网关**。能判断同一服务名启动三份对应一个服务、三个实例，能说明轮询负责为一次请求选择一个实例。对照 [商品服务名](mall-services/mall-product-service/src/main/resources/application.yml#L5) 和 [网关路由](mall-gateway/src/main/resources/application.yml#L27)，区分商品服务向 Nacos 注册和网关按名称查找服务。
+- **商品筛选**。能指出应按 SKU 价格筛选，读出 [价格条件](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L127) 中的 `&&` 要求两个价格都非空。能解释为何三级分类优先，未传三级时才看二级、一级。
+- **分类与集合**。能按一级 1 → 二级 2、5 → 三级 3、4、6、7 讲清查找顺序，并用多组商品合并为一个列表解释 `flatMap`。实际代码中合并的是三级分类 ID，随后给 SKU 查询添加 `category_id IN (...)`。能提出直接查 ID 或批量查子分类的思路。
+
+### 复习时容易混淆的地方
+
+- 三级分类共用一张 `category` 表，通过 `parent_id` 关联。SKU 的 `category_id` 表示所属分类，`spu_id` 表示所属款式。看 [listChildren](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/CategoryServiceImpl.java#L48) 和 [提取三级 ID](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/ProductServiceImpl.java#L139) 时，先用普通循环解释每个对象的值，再看 `map` 提取 ID、`flatMap` 合并多组 ID。
+- **面试复习**。已能复述 BCrypt 从已保存的记录取盐再校验密码。用 MySQL 假设购物车例子讨论了普通快照读与加锁读，仍需区分单向等待和循环等待。实际购物车使用 MongoDB。
+
+### 代码核对与回家待测
+
+本次只读源码并更新学习记录。未改业务代码，未启动服务、连接数据库或实测以下场景。优化方案均待验证。
+
+- [ ] 准备在售价为 1999、2499、2999 元的三个 SKU。筛选 2000～2600 元应只返回 2499 元。只传最低价 2000 或只传最高价 2600 时，应各返回两条。当前代码会跳过单边价格条件，可分别用 `ge`、`le` 处理。
+- [ ] 分别按一级、二级、三级分类筛选，核对 SKU 归属。再选没有下级的二级分类，预期返回空列表。当前三级 ID 集合为空时会跳过分类条件，可能查出其他分类的商品。
+- [ ] 查看一级分类查询的 SQL 次数。当前每个二级分类都会调用一次 `listChildren`，可比较批量按 `parent_id IN (...)` 查询的结果和次数。核对分页用例的当前页条数和总数。
+- [ ] 在隔离环境注册三个同名商品服务实例，通过网关连续查询，核对 Nacos 实例列表和各实例收到的请求。轮询目前仅按本地依赖与配置推断。
 
 ## 2026-12-23 用户模块阶段复盘
 
