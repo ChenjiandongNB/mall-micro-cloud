@@ -2,9 +2,38 @@
 
 ## 下次从这里开始
 
-**商品详情页 · 改价后，用户看到哪个价格？** 昨天生成的静态页里，黑色 256 GB 手机售价 3999 元。今天只把数据库价格改为 2999 元，用户重新打开昨天的页面地址，会看到多少钱？先让学习者说理由。
+**订单与库存 · 全局锁什么时候释放？** 张三和李四各下一笔订单，买的都是 SKU 101，各买 10 件。库存原有 100 件。张三的商品服务已经把库存改到 90 并提交本地事务，订单服务还没保存成功。假设两笔订单都正常加入 Seata AT，李四此时能提交对同一行库存的修改吗？先让学习者用自己的话说理由。
 
-从 [模板中写入商品数据的位置](mall-services/mall-product-service/src/main/resources/templates/item-template.html#L354) 和 [价格显示位置](mall-services/mall-product-service/src/main/resources/templates/item-template.html#L127) 找证据。接着比较改价后重新生成页面和打开页面时单独查询价格两种做法。普通数据封装快速带过，重点讲并发、数据一致性和面试追问。
+先看 [下单入口](mall-services/mall-order-service/src/main/java/com/example/mall/order/service/impl/OrderServiceImpl.java#L42) 和 [商品服务扣库存](mall-services/mall-product-service/src/main/java/com/example/mall/product/service/impl/SkuInfoServiceImpl.java#L58)。先区分本地提交和全局结束，再对照“下单中途失败”和“已下单但超时未付”分别由谁恢复库存。每次只讲一个问题。
+
+## 2026-12-25 下单扣库存、RocketMQ 与 Seata AT
+
+### 已能用自己的话讲清
+
+- **下单顺序**。[创建订单](mall-services/mall-order-service/src/main/java/com/example/mall/order/service/impl/OrderServiceImpl.java#L58) 先通过 Feign 请求扣库存，再保存订单明细和主单，随后发送删除购物车和支付回查两条消息，最后返回支付所需的数据。能用最后一件商品被两个人下单的例子说明等付款后再扣库存的风险。
+- **消息队列**。能解释异步、解耦、削峰。下单请求不用等消费者删除购物车。积压的消息仍要处理，增加消费者时也要考虑下游数据库的承载能力。能区分两笔内容相同的订单和同一笔操作的重复投递。
+- **幂等与并发**。能指出先写 Redis 标记再执行业务时，进程中断会让后续重试误以为已经成功。能提出按 SKU ID 竞争同一把 Redis 锁的思路，并联想到回滚日志。Redis 加锁是讨论中的方案，商城普通下单的实现见下方源码。
+
+### 仍需复述和验证
+
+- **两种日志和两种锁**。InnoDB 的 undo log 可撤销未提交的本地修改。Seata AT 把修改前后的数据写入业务库的 `undo_log` 表，与本地修改一起提交。全局回滚时，分支校验当前值后用新的本地事务补偿。本地提交释放数据库行锁，AT 分支提交本地事务前要拿到全局锁，全局事务结束后才释放。当前只确认有 `@GlobalTransactional`，未验证运行时是否实际加入同一全局事务。
+- **两种恢复库存的时机**。下单中途失败时关注全局回滚。已成功下单后，[支付回查消费者](mall-services/mall-consumer-service/src/main/java/com/example/mall/consumer/handler/OrderPaymentCallbackVerifyHandler.java#L63) 先查订单状态，再按需查支付结果。回查接口报错会抛异常。回查请求成功但结果非 `TRADE_SUCCESS` 时，代码调用 [removeById](mall-services/mall-order-service/src/main/java/com/example/mall/order/service/impl/OrderServiceImpl.java#L133)，先请求恢复库存再删除订单和明细。需验证重复处理时能否只恢复一次。
+- **发送和消费分开判断**。[发送端](mall-services/mall-order-service/src/main/java/com/example/mall/order/service/impl/MessageSendServiceImpl.java#L24) 调用 `streamBridge.send`，两处都没有检查布尔返回值。[删除购物车消费者](mall-services/mall-consumer-service/src/main/java/com/example/mall/consumer/handler/DeleteCartHandler.java#L46) 先写 30 秒去重标记，再调用购物车服务并检查返回码，没有重新查询购物车。标记有效期内重试可能提前返回。消息表和定时补发只讨论了思路，未实施。
+- **静态页复习**。已理解生成时按 SPU 汇集规格，同款 SKU 可以共用详情页链接。旧 HTML 中写入的 3999 元不会随数据库改价自动改变。前端是否使用该链接仍待实测。
+
+### 回家待测
+
+本次已用 JDK 17 和 Maven 编译通过 `mall-consumer-service` 及其依赖模块。未运行测试、启动服务或连接数据库。以下场景仅核对源码，回家后用隔离测试数据逐项验证。
+
+- [ ] SKU 101 从 100 件开始，张三买 10 件。仅在测试环境模拟扣库存后保存订单失败，核对两个服务的全局事务 ID、订单和明细、库存是否恢复为 100。再让李四独立买 10 件并成功，预期最后剩 90 件。
+- [ ] 另从 100 件开始，成功下单 10 件后不付款。观察支付回查触发时机、订单状态和库存。对同一订单重复回查，预期库存只恢复到 100，不能变成 110。
+- [ ] 模拟首次删除购物车失败，在 30 秒内重试同一条消息，核对消费者是否再次调用购物车服务和购物车实际内容。
+
+## 学到秒杀时再讲 · 库存同步可能漏扣（待复现）
+
+- [ ] **进入秒杀模块时主动提醒，届时再讲怎么改。** [发送端](mall-services/mall-seckill-service/src/main/java/com/example/mall/seckill/service/impl/ProductServiceImpl.java#L125)只传活动 ID、SKU ID 和数量。[StockSyncHandler 第 38 行](mall-services/mall-consumer-service/src/main/java/com/example/mall/consumer/handler/StockSyncHandler.java#L38)用 `"stock:sync:" + body` 做 60 秒去重。两笔独立购买的消息正文完全相同时，第二笔可能被跳过，导致 MySQL 少扣库存。目前只核对了源码，未实测、未修改。
+- **到时第一问**：同一个活动里，两个人各买一件相同 SKU，和同一笔购买的消息投递两次，库存分别应该扣几件？
+- **回家验证**：两组测试各从 100 件开始。两笔购买应剩 98 件，检查是否出现 Redis 剩 98、MySQL 剩 99 的情况。同一笔购买重复投递应只扣一次，剩 99 件。
 
 ## 2026-12-24 商品分页、详情页静态化与 Nacos 实测
 
